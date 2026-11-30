@@ -253,7 +253,9 @@ class Auditor
             }
             $entries = array_values(array_filter($entries, fn($entry) => !$entry['_coalesce']
                 || isset($requestsWithOtherEntries[$entry['request_id']])
-                || !$this->mergeIntoRecentSave($entry)));
+                || !($entry['_coalesce'] === self::COALESCE_RELOAD
+                    ? $this->mergeIntoRecentReload($entry)
+                    : $this->mergeIntoRecentSave($entry))));
             foreach (array_chunk($entries, self::INSERT_CHUNK) as $chunk) {
                 Capsule::table('audit_logs')->insert(array_map([self::class, 'toRow'], $chunk));
             }
@@ -300,6 +302,16 @@ class Auditor
 
     /** Finestra in cui i salvataggi della stessa pagina dallo stesso utente diventano una voce */
     public const SAVE_WINDOW_MINUTES = 10;
+
+    /** Tipi di unione delle voci delle richieste (chiave `coalesce` di record()) */
+    public const COALESCE_SAVE = 'save';
+    public const COALESCE_RELOAD = 'reload';
+
+    /**
+     * Pausa oltre la quale un nuovo caricamento dello stesso elenco crea una nuova voce:
+     * finché l'elenco si ricarica (scheda aperta) la voce resta una sola
+     */
+    public const RELOAD_GAP_MINUTES = 10;
 
     /**
      * Voci delle richieste: azienda, pagina ed etichetta del record coinvolto, con una
@@ -414,6 +426,43 @@ class Auditor
     }
 
     /**
+     * Elenco ricaricato (scheda Lead aperta, che si aggiorna ogni pochi secondi): se l'ultima
+     * voce dello stesso utente per la stessa rotta ha avuto un caricamento negli ultimi
+     * RELOAD_GAP_MINUTES minuti, il nuovo caricamento si somma a quella voce (contatore e ora
+     * dell'ultimo caricamento) invece di crearne una nuova. Ogni lettura resta contata.
+     * Restituisce true se la voce è stata unita.
+     */
+    private function mergeIntoRecentReload(array $entry): bool
+    {
+        if (!$entry['user_id'] || $entry['status'] >= 400) {
+            return false;
+        }
+        $recent = Capsule::table('audit_logs')
+            ->where('action', $entry['action'])
+            ->where('user_id', $entry['user_id'])
+            ->where('created_at', '>=', date('Y-m-d H:i:s', strtotime('-1 day', (int) $entry['created_at_ts'])))
+            ->orderByDesc('id')
+            ->first(['id', 'created_at', 'properties', 'status']);
+        if (!$recent || (int) $recent->status >= 400) {
+            return false;
+        }
+
+        $old = json_decode((string) $recent->properties, true) ?: [];
+        $lastLoad = strtotime($old['last_loaded_at'] ?? $recent->created_at);
+        if ($lastLoad === false || $lastLoad < $entry['created_at_ts'] - self::RELOAD_GAP_MINUTES * 60) {
+            return false;
+        }
+
+        $merged = $old;
+        $merged['loads'] = ($old['loads'] ?? 1) + 1;
+        $merged['last_loaded_at'] = $entry['created_at'];
+        Capsule::table('audit_logs')->where('id', $recent->id)->update([
+            'properties' => json_encode($merged, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
+        ]);
+        return true;
+    }
+
+    /**
      * Sanificazione: chiavi segrete mascherate, profondità massima 3, testi lunghi
      * troncati, oggetti convertiti in testo, file caricati registrati solo per nome.
      */
@@ -487,7 +536,8 @@ class Auditor
             'properties' => $properties,
             // Chiavi interne, tolte prima dell'INSERT
             '_resolve' => !empty($data['resolve_subject']),
-            '_coalesce' => !empty($data['coalesce']),
+            '_coalesce' => empty($data['coalesce']) ? false
+                : ($data['coalesce'] === self::COALESCE_RELOAD ? self::COALESCE_RELOAD : self::COALESCE_SAVE),
             '_user_company' => $user?->company_id,
         ];
     }

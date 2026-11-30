@@ -105,6 +105,7 @@
               <span class="font-medium text-gray-900">{{ row.description }}</span>
               <span v-if="subjectText(row)" class="text-gray-600"> · {{ subjectText(row) }}</span>
               <span v-if="row.properties?.saves > 1" class="ml-1 text-xs text-gray-500">({{ row.properties.saves }} salvataggi)</span>
+              <span v-if="row.properties?.loads > 1" class="ml-1 text-xs text-gray-500" :title="`Ultimo caricamento: ${row.properties.last_loaded_at}`">({{ row.properties.loads }} caricamenti fino alle {{ String(row.properties.last_loaded_at).slice(11, 16) }})</span>
               <span v-if="row.properties?.staff_view" class="ml-1 px-1.5 py-0.5 rounded text-xs bg-purple-50 text-purple-700" title="Un amministratore ha lavorato su un'altra azienda">staff</span>
               <span v-if="row.company || row.page" class="block text-xs text-gray-500 truncate">
                 <template v-if="row.company">{{ row.company.name }}</template>
@@ -335,7 +336,7 @@ const live = ref(readLivePreference())
 const hasFilters = computed(() => Object.entries(filters).some(([, v]) => v !== '' && v !== false))
 
 // Proprietà mostrate in sezioni dedicate: il resto va in "Altri dettagli"
-const SHOWN_KEYS = ['old', 'new', 'blocks', 'saves', 'last_saved_at', 'attached', 'detached', 'reason', 'from', 'to',
+const SHOWN_KEYS = ['old', 'new', 'blocks', 'saves', 'last_saved_at', 'loads', 'last_loaded_at', 'attached', 'detached', 'reason', 'from', 'to',
   'notification', 'origin_host', 'seconds_after', 'error', 'input', 'staff_view', 'source', 'params',
   'format', 'panel', 'count', 'refused', 'lead_ids', 'lead_id_range', 'companies', 'pages', 'pages_total', 'filters']
 

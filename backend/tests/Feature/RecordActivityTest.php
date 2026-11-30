@@ -168,6 +168,39 @@ class RecordActivityTest extends TestCase
         $this->assertCount(2, $saves);
     }
 
+    public function test_elenco_lead_ricaricato_dalla_scheda_aperta_resta_una_voce(): void
+    {
+        $user = $this->createUser(['role' => 'admin']);
+
+        foreach (range(1, 3) as $i) {
+            $this->assertSame(200, $this->request('GET', '/api/leads', null, [], $user)->getStatusCode());
+            Auditor::get()->flush();
+        }
+
+        $loads = array_values(array_filter($this->auditEntries(), fn($e) => $e->action === 'GET /api/leads'));
+        $this->assertCount(1, $loads);
+        $this->assertSame(3, $loads[0]->properties['loads']);
+        $this->assertArrayHasKey('last_loaded_at', $loads[0]->properties);
+    }
+
+    public function test_elenco_lead_dopo_una_pausa_crea_una_nuova_voce(): void
+    {
+        $user = $this->createUser(['role' => 'admin']);
+        $other = $this->createUser(['role' => 'admin']);
+
+        $this->request('GET', '/api/leads', null, [], $user);
+        Auditor::get()->flush();
+        $this->request('GET', '/api/leads', null, [], $other); // altro utente: voce propria
+        Auditor::get()->flush();
+        // L'ultimo caricamento della prima voce risale a 11 minuti fa
+        Capsule::table('audit_logs')->where('user_id', $user->id)
+            ->update(['created_at' => date('Y-m-d H:i:s', strtotime('-11 minutes'))]);
+        $this->request('GET', '/api/leads', null, [], $user);
+
+        $loads = array_filter($this->auditEntries(), fn($e) => $e->action === 'GET /api/leads');
+        $this->assertCount(3, $loads);
+    }
+
     public function test_la_voce_della_richiesta_prende_l_ora_di_inizio(): void
     {
         $user = $this->createUser(['role' => 'admin']);

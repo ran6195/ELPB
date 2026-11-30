@@ -43,6 +43,14 @@ class RecordActivity implements MiddlewareInterface
     /** Salvataggi dell'editor (autosalvataggio): una voce ogni 10 minuti per utente e pagina */
     public const PAGE_SAVE_ROUTE = 'PUT /api/pages/{id}';
 
+    /**
+     * Elenchi che la scheda aperta ricarica da sola (lead ogni 5 secondi): caricamenti
+     * consecutivi dello stesso utente uniti in una voce (Auditor::RELOAD_GAP_MINUTES)
+     */
+    private const RELOAD_ROUTES = [
+        'GET /api/leads',
+    ];
+
     /** Record coinvolto dedotto dal prefisso della rotta ({id}) */
     private const SUBJECT_ROUTES = [
         '/api/company/pages/{id}' => 'page',
@@ -149,7 +157,9 @@ class RecordActivity implements MiddlewareInterface
             $data['subject_id'] = (int) $args['id'];
         }
         if ($action === self::PAGE_SAVE_ROUTE) {
-            $data['coalesce'] = true;
+            $data['coalesce'] = Auditor::COALESCE_SAVE;
+        } elseif (in_array($action, self::RELOAD_ROUTES, true)) {
+            $data['coalesce'] = Auditor::COALESCE_RELOAD;
         }
 
         if (isset($properties['lead_page_id'])) {

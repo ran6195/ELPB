@@ -112,6 +112,16 @@ entro **10 minuti** dal primo che toccano **solo i blocchi** si sommano in una v
 (solo `properties`, con il Query Builder). Se il salvataggio cambia campi della pagina o la
 pubblicazione resta una voce a sé, collegata alle sue modifiche dallo stesso `request_id`.
 
+### Elenco dei lead ricaricato (scheda aperta)
+
+La scheda Lead dei pannelli admin e aziendale ricarica `GET /api/leads` ogni 5 secondi
+(si ferma con la finestra nascosta). I caricamenti dello stesso utente si sommano all'ultima
+voce di quella rotta finché tra uno e l'altro passano meno di **10 minuti**
+(`Auditor::RELOAD_GAP_MINUTES`, finestra che scorre): `loads` e `last_loaded_at`, il registro
+mostra "(N caricamenti fino alle HH:MM)". Ogni lettura resta contata e l'unione è decisa dal
+server, quindi non si può evitare dal browser. Altri elenchi ricaricati da soli vanno in
+`RecordActivity::RELOAD_ROUTES`.
+
 ## Regola: ogni nuova rotta va nel catalogo
 
 Aggiungendo una rotta in `config/routes.php` aggiungere la descrizione in

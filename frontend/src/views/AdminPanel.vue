@@ -1173,6 +1173,8 @@ const LEADS_POLL_INTERVAL = 5000
 let leadsPollingInterval = null
 
 const refreshLeadsSilently = async () => {
+  // Con la finestra nascosta non si ricarica: niente richieste (e voci nel registro) inutili
+  if (document.hidden) return
   try {
     const leadsData = await pageStore.fetchLeads()
     leads.value = leadsData || []
