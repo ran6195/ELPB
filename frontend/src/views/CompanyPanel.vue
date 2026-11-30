@@ -989,7 +989,7 @@ const handleBatchDelete = async () => {
     selectedLeadIds.value = []
     successMessage.value = `${count} lead eliminati con successo`
     setTimeout(() => successMessage.value = '', 3000)
-    const leadsData = await pageStore.fetchLeads()
+    const leadsData = await pageStore.fetchLeads({ auto: true })
     leads.value = leadsData || []
   } catch (error) {
     console.error('Error batch deleting leads:', error)
@@ -1151,7 +1151,7 @@ const handleDeleteLead = async (leadId) => {
     successMessage.value = 'Lead eliminato con successo'
     setTimeout(() => successMessage.value = '', 3000)
     // Reload leads
-    const leadsData = await pageStore.fetchLeads()
+    const leadsData = await pageStore.fetchLeads({ auto: true })
     leads.value = leadsData || []
   } catch (error) {
     console.error('Error deleting lead:', error)

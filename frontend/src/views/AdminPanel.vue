@@ -1144,7 +1144,7 @@ const handleBatchDelete = async () => {
     selectedLeadIds.value = []
     successMessage.value = `${count} lead eliminati con successo`
     setTimeout(() => successMessage.value = '', 3000)
-    const leadsData = await pageStore.fetchLeads()
+    const leadsData = await pageStore.fetchLeads({ auto: true })
     leads.value = leadsData || []
   } catch (error) {
     console.error('Error batch deleting leads:', error)
@@ -1248,17 +1248,14 @@ onMounted(async () => {
 const loadData = async () => {
   loading.value = true
   try {
-    const [usersData, companiesData, leadsData] = await Promise.all([
+    // I lead li carica la scheda Lead quando si apre (watch su activeTab): caricarli qui
+    // lasciava nel registro attività un "Elenco lead" a ogni apertura del pannello
+    const [usersData, companiesData] = await Promise.all([
       authStore.fetchUsers(),
-      authStore.fetchCompanies(),
-      pageStore.fetchLeads().catch(err => {
-        console.error('Error fetching leads:', err)
-        return []
-      })
+      authStore.fetchCompanies()
     ])
     users.value = usersData
     companies.value = companiesData
-    leads.value = leadsData || []
   } catch (error) {
     console.error('Error loading data:', error)
   } finally {
@@ -1356,7 +1353,9 @@ const handleDeleteLead = async (leadId) => {
     await pageStore.deleteLead(leadId)
     successMessage.value = 'Lead eliminato con successo'
     setTimeout(() => successMessage.value = '', 3000)
-    await loadData()
+    const leadsData = await pageStore.fetchLeads({ auto: true })
+    leads.value = leadsData || []
+    selectedLeadIds.value = selectedLeadIds.value.filter(id => id !== leadId)
   } catch (error) {
     console.error('Error deleting lead:', error)
   }
