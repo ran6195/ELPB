@@ -56,6 +56,21 @@ class RendererLiveTest extends TestCase
         $this->assertSame(['mio.it'], array_column($live['data'], 'host'));
     }
 
+    public function test_il_responsabile_aziendale_vede_solo_i_renderer_delle_sue_pagine(): void
+    {
+        $companyId = $this->createCompany();
+        $own = $this->createPage(['company_id' => $companyId]);
+        $foreign = $this->createPage(['company_id' => $this->createCompany('Altra')]);
+        $this->hit($own, 'mio.it', '2026-10-28 12:00:00');
+        $this->hit($foreign, 'altrui.it', '2026-10-29 09:30:00');
+        $manager = $this->createUser(['role' => 'company', 'company_id' => $companyId]);
+
+        $full = $this->json($this->request('GET', '/api/renderers', null, [], $manager));
+        $this->assertSame(['mio.it'], array_column($full['data'], 'host'));
+        // Il punto di partenza della diretta non rivela l'attività dei siti di altre aziende
+        $this->assertSame('2026-10-28 12:00:00', $full['last_seen_at']);
+    }
+
     public function test_il_renderer_aggiornato_assorbe_la_riga_vecchia_con_lo_stesso_ip(): void
     {
         $admin = $this->createUser(['role' => 'admin']);

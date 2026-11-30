@@ -90,9 +90,9 @@ class TrackController
     public function index(Request $request, Response $response)
     {
         return $this->json($response, [
-            'data' => $this->rendererRows($request->getAttribute('user')),
+            'data' => $this->rendererRows($user = $request->getAttribute('user')),
             'current_versions' => TrackingService::CURRENT_RENDERER_VERSIONS,
-            'last_seen_at' => $this->lastSeenAt(),
+            'last_seen_at' => $this->lastSeenAt($user),
         ]);
     }
 
@@ -110,15 +110,22 @@ class TrackController
         }
 
         return $this->json($response, [
-            'data' => $this->rendererRows($request->getAttribute('user'), $after),
-            'last_seen_at' => $this->lastSeenAt() ?? $after,
+            'data' => $this->rendererRows($user = $request->getAttribute('user'), $after),
+            'last_seen_at' => $this->lastSeenAt($user) ?? $after,
         ]);
     }
 
-    /** Ultimo accesso registrato da un renderer: punto di partenza della diretta */
-    private function lastSeenAt(): ?string
+    /**
+     * Ultimo accesso registrato da un renderer alle pagine visibili all'utente: punto di
+     * partenza della diretta (un'azienda non vede quando lavorano i siti delle altre)
+     */
+    private function lastSeenAt(User $user): ?string
     {
-        return Capsule::table('renderer_hits')->max('last_seen_at');
+        return Capsule::table('renderer_hits as h')
+            ->join('pages as p', 'p.id', '=', 'h.page_id')
+            ->whereNull('p.deleted_at')
+            ->where(fn($query) => $this->restrictToVisiblePages($query, $user))
+            ->max('h.last_seen_at');
     }
 
     /** Righe per pagina e sito; con $since solo quelle con un accesso da quel momento */

@@ -61,6 +61,17 @@
             Domini
           </button>
           <button
+            @click="activeTab = 'renderers'"
+            :class="[
+              'px-4 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors',
+              activeTab === 'renderers'
+                ? 'bg-white text-blue-600 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
+            ]"
+          >
+            Renderer
+          </button>
+          <button
             @click="activeTab = 'leads'"
             :class="[
               'px-4 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors',
@@ -280,6 +291,9 @@
 
       <!-- TAB: DOMINI -->
       <DomainManager v-if="activeTab === 'domains'" />
+
+      <!-- TAB: RENDERER (solo le pagine dell'azienda, filtrate dal backend) -->
+      <RendererOverview v-if="activeTab === 'renderers'" />
 
       <!-- TAB: LEADS -->
       <div v-if="activeTab === 'leads'" class="bg-white rounded-lg shadow">
@@ -818,6 +832,7 @@ import { useAuthStore } from '../stores/authStore'
 import { usePageStore } from '../stores/pageStore'
 import LeadsCalendar from '../components/LeadsCalendar.vue'
 import DomainManager from '../components/domains/DomainManager.vue'
+import RendererOverview from '../components/domains/RendererOverview.vue'
 import { leadOrigin, leadSiteText, siteOptions, matchesSite } from '../utils/leadOrigin'
 
 const router = useRouter()
