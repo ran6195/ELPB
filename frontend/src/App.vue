@@ -1,10 +1,12 @@
 <template>
   <!-- .ed-ui: colori e carattere del Sistema grafico Edysma (tailwind.config.cjs).
        Non sulle landing (anteprima, thank-you, /p/:slug), che restano come nei renderer. -->
-  <div id="app" :class="{ 'ed-ui': edUi }">
-    <!-- Barra comune alle schermate di gestione (meta.navbar nel router) -->
-    <AppNavbar v-if="route.meta.navbar && authStore.isAuthenticated" />
-    <router-view />
+  <div id="app" :class="{ 'ed-ui': edUi, 'flex flex-col bg-gray-50': withChrome }">
+    <!-- Barra e footer comuni alle schermate di gestione (meta.navbar nel router);
+         la vista occupa lo spazio fra le due, il footer resta in fondo -->
+    <AppNavbar v-if="withChrome" />
+    <router-view :class="{ 'flex-1': withChrome }" />
+    <AppFooter v-if="withChrome" />
 
     <!-- Bottone aggiornamento disponibile (globale, floating in basso a destra) -->
     <button
@@ -29,11 +31,13 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppNavbar from './components/AppNavbar.vue'
+import AppFooter from './components/AppFooter.vue'
 import { useAuthStore } from './stores/authStore'
 import { useVersionCheck } from './composables/useVersionCheck'
 const route = useRoute()
 const authStore = useAuthStore()
 const { updateAvailable, reload } = useVersionCheck()
+const withChrome = computed(() => !!route.meta.navbar && authStore.isAuthenticated)
 const edUi = computed(() => route.matched.length > 0 && !route.meta.landing)
 </script>
 

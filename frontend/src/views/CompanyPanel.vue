@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gray-50">
+  <div class="bg-gray-50">
     <!-- HEADER -->
     <div class="bg-white border-b border-gray-200 shadow-sm">
       <div class="max-w-screen-2xl mx-auto px-8 py-6">
