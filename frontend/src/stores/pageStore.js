@@ -145,11 +145,13 @@ export const usePageStore = defineStore('page', {
       }
     },
 
-    async fetchLeads() {
+    // auto: ricarica automatica della scheda aperta, unita nel registro attività
+    // alla voce dell'apertura (le aperture vere restano voci a sé)
+    async fetchLeads({ auto = false } = {}) {
       this.loading = true
       this.error = null
       try {
-        const response = await apiClient.get('/leads')
+        const response = await apiClient.get('/leads', auto ? { params: { aggiornamento: 'auto' } } : undefined)
         return response.data
       } catch (error) {
         this.error = error.message

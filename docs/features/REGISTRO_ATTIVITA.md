@@ -114,13 +114,16 @@ pubblicazione resta una voce a sé, collegata alle sue modifiche dallo stesso `r
 
 ### Elenco dei lead ricaricato (scheda aperta)
 
-La scheda Lead dei pannelli admin e aziendale ricarica `GET /api/leads` ogni 5 secondi
-(si ferma con la finestra nascosta). I caricamenti dello stesso utente si sommano all'ultima
-voce di quella rotta finché tra uno e l'altro passano meno di **10 minuti**
-(`Auditor::RELOAD_GAP_MINUTES`, finestra che scorre): `loads` e `last_loaded_at`, il registro
-mostra "(N caricamenti fino alle HH:MM)". Ogni lettura resta contata e l'unione è decisa dal
-server, quindi non si può evitare dal browser. Altri elenchi ricaricati da soli vanno in
-`RecordActivity::RELOAD_ROUTES`.
+La scheda Lead dei pannelli admin e aziendale ricarica l'elenco ogni 5 secondi con
+`GET /api/leads?aggiornamento=auto` (si ferma con la finestra nascosta). Solo queste ricariche
+automatiche si sommano all'ultima voce di quella rotta dello stesso utente, finché tra un
+caricamento e l'altro passano meno di **10 minuti** (`Auditor::RELOAD_GAP_MINUTES`, finestra
+che scorre): `loads` e `last_loaded_at`, il registro mostra "(N caricamenti fino alle HH:MM)".
+Ogni apertura vera (pannello, scheda, senza il parametro) è una voce nuova, in cima al
+registro: unire anche quelle le nascondeva dentro la voce della prima apertura, che resta
+all'ora di creazione. Ogni lettura resta contata: una ricarica automatica senza voce recente
+crea la sua voce, quindi il parametro non serve a evitare la traccia. Altri elenchi
+ricaricati da soli vanno in `RecordActivity::RELOAD_ROUTES`.
 
 ## Regola: ogni nuova rotta va nel catalogo
 

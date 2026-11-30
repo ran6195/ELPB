@@ -44,12 +44,15 @@ class RecordActivity implements MiddlewareInterface
     public const PAGE_SAVE_ROUTE = 'PUT /api/pages/{id}';
 
     /**
-     * Elenchi che la scheda aperta ricarica da sola (lead ogni 5 secondi): caricamenti
-     * consecutivi dello stesso utente uniti in una voce (Auditor::RELOAD_GAP_MINUTES)
+     * Elenchi che la scheda aperta ricarica da sola (lead ogni 5 secondi). Le ricariche
+     * automatiche (?aggiornamento=auto) si sommano all'ultima voce dello stesso utente
+     * (Auditor::RELOAD_GAP_MINUTES); ogni apertura vera resta una voce nuova, in cima al
+     * registro. Senza una voce recente anche una ricarica automatica crea la sua voce.
      */
     private const RELOAD_ROUTES = [
         'GET /api/leads',
     ];
+    private const AUTO_RELOAD_PARAM = 'aggiornamento';
 
     /** Record coinvolto dedotto dal prefisso della rotta ({id}) */
     private const SUBJECT_ROUTES = [
@@ -158,7 +161,8 @@ class RecordActivity implements MiddlewareInterface
         }
         if ($action === self::PAGE_SAVE_ROUTE) {
             $data['coalesce'] = Auditor::COALESCE_SAVE;
-        } elseif (in_array($action, self::RELOAD_ROUTES, true)) {
+        } elseif (in_array($action, self::RELOAD_ROUTES, true)
+            && ($request->getQueryParams()[self::AUTO_RELOAD_PARAM] ?? '') === 'auto') {
             $data['coalesce'] = Auditor::COALESCE_RELOAD;
         }
 

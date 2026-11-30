@@ -172,8 +172,9 @@ class RecordActivityTest extends TestCase
     {
         $user = $this->createUser(['role' => 'admin']);
 
-        foreach (range(1, 3) as $i) {
-            $this->assertSame(200, $this->request('GET', '/api/leads', null, [], $user)->getStatusCode());
+        // Apertura della scheda e due ricariche automatiche
+        foreach (['', '?aggiornamento=auto', '?aggiornamento=auto'] as $query) {
+            $this->assertSame(200, $this->request('GET', '/api/leads' . $query, null, [], $user)->getStatusCode());
             Auditor::get()->flush();
         }
 
@@ -183,6 +184,30 @@ class RecordActivityTest extends TestCase
         $this->assertArrayHasKey('last_loaded_at', $loads[0]->properties);
     }
 
+    public function test_ogni_apertura_dell_elenco_lead_resta_una_voce(): void
+    {
+        $user = $this->createUser(['role' => 'admin']);
+
+        // Riapertura subito dopo, senza ricarica automatica: voce nuova, in cima al registro
+        foreach (['', '?aggiornamento=auto', ''] as $query) {
+            $this->request('GET', '/api/leads' . $query, null, [], $user);
+            Auditor::get()->flush();
+        }
+
+        $loads = array_values(array_filter($this->auditEntries(), fn($e) => $e->action === 'GET /api/leads'));
+        $this->assertCount(2, $loads);
+    }
+
+    public function test_ricarica_automatica_senza_voce_recente_crea_la_sua_voce(): void
+    {
+        $user = $this->createUser(['role' => 'admin']);
+
+        $this->request('GET', '/api/leads?aggiornamento=auto', null, [], $user);
+
+        $loads = array_filter($this->auditEntries(), fn($e) => $e->action === 'GET /api/leads');
+        $this->assertCount(1, $loads);
+    }
+
     public function test_elenco_lead_dopo_una_pausa_crea_una_nuova_voce(): void
     {
         $user = $this->createUser(['role' => 'admin']);
@@ -190,12 +215,12 @@ class RecordActivityTest extends TestCase
 
         $this->request('GET', '/api/leads', null, [], $user);
         Auditor::get()->flush();
-        $this->request('GET', '/api/leads', null, [], $other); // altro utente: voce propria
+        $this->request('GET', '/api/leads?aggiornamento=auto', null, [], $other); // altro utente: voce propria
         Auditor::get()->flush();
         // L'ultimo caricamento della prima voce risale a 11 minuti fa
         Capsule::table('audit_logs')->where('user_id', $user->id)
             ->update(['created_at' => date('Y-m-d H:i:s', strtotime('-11 minutes'))]);
-        $this->request('GET', '/api/leads', null, [], $user);
+        $this->request('GET', '/api/leads?aggiornamento=auto', null, [], $user);
 
         $loads = array_filter($this->auditEntries(), fn($e) => $e->action === 'GET /api/leads');
         $this->assertCount(3, $loads);

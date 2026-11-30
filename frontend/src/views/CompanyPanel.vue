@@ -1021,7 +1021,7 @@ const refreshLeadsSilently = async () => {
   // Con la finestra nascosta non si ricarica: niente richieste (e voci nel registro) inutili
   if (document.hidden) return
   try {
-    const leadsData = await pageStore.fetchLeads()
+    const leadsData = await pageStore.fetchLeads({ auto: true })
     leads.value = leadsData || []
     if (selectedLeadIds.value.length > 0) {
       const existingIds = new Set((leadsData || []).map(l => l.id))
