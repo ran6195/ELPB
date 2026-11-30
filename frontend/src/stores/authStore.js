@@ -31,7 +31,8 @@ export const useAuthStore = defineStore('auth', {
     },
 
     // Login
-    async login(email, password) {
+    // remember: con "Ricordami" l'accesso dura 30 giorni, senza 12 ore (lo decide il backend)
+    async login(email, password, remember = false) {
       this.loading = true
       this.error = null
 
@@ -39,7 +40,8 @@ export const useAuthStore = defineStore('auth', {
         console.log('[AuthStore] Tentativo di login per:', email)
         const response = await apiClient.post('/auth/login', {
           email,
-          password
+          password,
+          remember
         })
 
         console.log('[AuthStore] Risposta login:', response.data)
@@ -64,7 +66,9 @@ export const useAuthStore = defineStore('auth', {
           return false
         }
       } catch (error) {
-        this.error = error.response?.data?.message || 'Errore durante il login'
+        this.error = error.response?.status === 401
+          ? 'Email o password non corretti'
+          : error.response?.data?.message || 'Errore durante il login'
         console.error('[AuthStore] Errore login:', error)
         return false
       } finally {

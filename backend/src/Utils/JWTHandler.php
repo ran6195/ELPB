@@ -15,11 +15,14 @@ class JWTHandler
         self::$secret = $_ENV['JWT_SECRET'] ?? 'your-secret-key-change-this-in-production';
     }
 
-    public static function encode($payload)
+    /** Durata predefinita del token: 7 giorni */
+    public const DEFAULT_TTL = 60 * 60 * 24 * 7;
+
+    public static function encode($payload, int $ttl = self::DEFAULT_TTL)
     {
         self::init();
         $issuedAt = time();
-        $expire = $issuedAt + (60 * 60 * 24 * 7); // 7 giorni
+        $expire = $issuedAt + $ttl;
 
         $token = [
             'iat' => $issuedAt,

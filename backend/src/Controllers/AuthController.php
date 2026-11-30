@@ -11,6 +11,12 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 
 class AuthController
 {
+    /** Durata dell'accesso con "Ricordami" spuntato: 30 giorni */
+    public const REMEMBER_TTL = 60 * 60 * 24 * 30;
+
+    /** Durata dell'accesso senza "Ricordami": 12 ore */
+    public const SESSION_TTL = 60 * 60 * 12;
+
     /**
      * Login
      */
@@ -37,13 +43,15 @@ class AuthController
             return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
         }
 
-        // Genera JWT token
+        // Genera JWT token: la durata dipende da "Ricordami" (senza il campo, 7 giorni come prima)
+        $ttl = !array_key_exists('remember', $data) ? JWTHandler::DEFAULT_TTL
+            : (filter_var($data['remember'], FILTER_VALIDATE_BOOLEAN) ? self::REMEMBER_TTL : self::SESSION_TTL);
         $token = JWTHandler::encode([
             'id' => $user->id,
             'email' => $user->email,
             'role' => $user->role,
             'company_id' => $user->company_id
-        ]);
+        ], $ttl);
         AccessEvents::login($user);
 
         // Carica la relazione company se esiste
