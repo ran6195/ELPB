@@ -26,6 +26,9 @@ class TrackingService
     /** Aggregati giornalieri conservati per 16 mesi, come GA4 */
     private const RETENTION_MONTHS = 16;
 
+    /** Oltre queste richieste una riga con un IP diverso da quello abituale del sito è vera */
+    private const OCCASIONAL_MAX_HITS = 5;
+
     private const BOT_PATTERN = '/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|curl|wget|python|java\/|go-http|monitor|uptime/i';
 
     /**
@@ -68,6 +71,7 @@ class TrackingService
      * in quella: richieste sommate, primo accesso il più vecchio, sito e versione della nuova.
      * Con più siti aggiornati sullo stesso IP non si sa quale fosse: la vecchia resta.
      * Le righe unite hanno `merged`: [[host, renderer, ip], ...] delle righe assorbite.
+     * Tutte le righe escono con `occasional` (vedi flagOccasional).
      *
      * @param iterable $hits righe con page_id, host, renderer, version, ip, user_agent,
      *                       hits, first_seen_at, last_seen_at
@@ -99,7 +103,39 @@ class TrackingService
             unset($rows[$i]);
         }
 
-        return array_values($rows);
+        return self::flagOccasional(array_values($rows));
+    }
+
+    /**
+     * Richieste occasionali: poche richieste (al massimo OCCASIONAL_MAX_HITS) con sito e
+     * versione da un IP diverso da quello di una riga stabile della stessa pagina, sito e
+     * renderer. Un renderer installato chiama sempre dal server del sito; le raffiche da
+     * tanti IP cloud con gli header copiati da config.php (agenti IA, prove) restano qui.
+     * Non si bloccano le reti cloud: ci sono anche siti veri (SiteGround su Google Cloud).
+     * Un sito che cambia server supera la soglia dopo poche richieste e torna visibile.
+     * Le righe hanno `occasional` (true/false).
+     */
+    private static function flagOccasional(array $rows): array
+    {
+        $stable = [];
+        foreach ($rows as $row) {
+            if ($row->host !== '' && (int) $row->hits > self::OCCASIONAL_MAX_HITS) {
+                $stable[$row->page_id . '|' . $row->host . '|' . $row->renderer][] = (string) $row->ip;
+            }
+        }
+        foreach ($rows as $row) {
+            $ips = $stable[$row->page_id . '|' . $row->host . '|' . $row->renderer] ?? [];
+            $row->occasional = $row->host !== '' && $row->version !== null
+                && (int) $row->hits <= self::OCCASIONAL_MAX_HITS
+                && array_diff($ips, [(string) $row->ip]) !== [];
+        }
+        return $rows;
+    }
+
+    /** Riga di renderer_hits da tenere fuori da tabelle e conteggi: bot o richiesta occasionale */
+    public static function isAutomatedHit(object $hit): bool
+    {
+        return !empty($hit->occasional) || self::isAutomated($hit->version, $hit->ip, $hit->user_agent);
     }
 
     /**

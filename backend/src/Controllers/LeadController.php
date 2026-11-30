@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Audit\Auditor;
 use App\Audit\ExportEvents;
 use App\Audit\PublicationEvents;
 use App\Models\Domain;
@@ -9,6 +10,7 @@ use App\Models\Lead;
 use App\Models\Page;
 use App\Services\EmailService;
 use App\Utils\Hostname;
+use Illuminate\Database\Capsule\Manager as Capsule;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -16,6 +18,15 @@ class LeadController
 {
     /** Un lead identico entro questi minuti è un nuovo invio dello stesso modulo */
     private const DUPLICATE_WINDOW_MINUTES = 10;
+
+    /**
+     * Lead accettati dallo stesso IP sulla stessa pagina nella finestra: oltre si risponde 429.
+     * Il modulo invia dal browser del visitatore, quindi l'IP è il suo (non quello del sito).
+     * Largo apposta: più persone possono uscire dallo stesso IP (uffici, operatori mobili).
+     */
+    public const RATE_LIMIT_LEADS = 5;
+    public const RATE_LIMIT_MINUTES = 10;
+    public const RATE_LIMIT_MESSAGE = 'Troppi invii ravvicinati da questa connessione. Riprova tra qualche minuto.';
 
     public function index(Request $request, Response $response)
     {
@@ -348,6 +359,13 @@ class LeadController
             error_log("LeadController: Errore riconoscimento dominio {$originHost}: " . $e->getMessage());
         }
 
+        if ($this->tooManyLeads($request, $data, $originHost)) {
+            $response->getBody()->write(json_encode(['error' => self::RATE_LIMIT_MESSAGE]));
+            return $response->withHeader('Content-Type', 'application/json')
+                ->withHeader('Retry-After', (string) (self::RATE_LIMIT_MINUTES * 60))
+                ->withStatus(429);
+        }
+
         // Create lead
         $lead = Lead::create([
             'page_id' => $data['page_id'] ?? null,
@@ -434,6 +452,37 @@ class LeadController
             }
         }
         return null;
+    }
+
+    /**
+     * Troppi lead dallo stesso IP sulla stessa pagina negli ultimi RATE_LIMIT_MINUTES minuti.
+     *
+     * Conta le voci "lead ricevuto" del registro attività (hanno IP e pagina): niente tabella
+     * apposta. I doppi ignorati e gli invii rifiutati non contano. Escluse le prove
+     * dall'anteprima dell'app. Se il conteggio non riesce il lead passa: non si perde mai
+     * un contatto per un errore del controllo.
+     */
+    private function tooManyLeads(Request $request, array $data, ?string $originHost): bool
+    {
+        $ip = (string) ($request->getServerParams()['REMOTE_ADDR'] ?? '');
+        if ($ip === '' || empty($data['page_id']) || !is_numeric($data['page_id'])
+            || ($originHost !== null && Hostname::isAppHost($originHost))) {
+            return false;
+        }
+
+        try {
+            $count = Capsule::table('audit_logs')
+                ->where('category', Auditor::SYSTEM)
+                ->where('created_at', '>=', date('Y-m-d H:i:s', time() - self::RATE_LIMIT_MINUTES * 60))
+                ->where('action', 'lead.received')
+                ->where('page_id', (int) $data['page_id'])
+                ->where('ip', $ip)
+                ->count();
+            return $count >= self::RATE_LIMIT_LEADS;
+        } catch (\Throwable $e) {
+            error_log('LeadController: limite degli invii non verificato: ' . $e->getMessage());
+            return false;
+        }
     }
 
     /**

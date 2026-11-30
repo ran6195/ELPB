@@ -353,7 +353,10 @@ const submitForm = async () => {
       router.push('/thank-you')
     }
   } catch (error) {
-    errorMessage.value = 'Si è verificato un errore. Riprova più tardi.'
+    // 429: troppi invii dalla stessa connessione, il server spiega quando riprovare
+    errorMessage.value = error.response?.status === 429 && error.response.data?.error
+      ? error.response.data.error
+      : 'Si è verificato un errore. Riprova più tardi.'
     resetRecaptcha()
   } finally {
     submitting.value = false

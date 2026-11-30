@@ -63,4 +63,30 @@ class RendererBotsTest extends TestCase
         $this->assertTrue($hits['160.79.106.25']['is_bot']);
         $this->assertFalse($hits['35.214.192.83']['is_bot']);
     }
+
+    public function test_poche_richieste_da_un_altro_ip_dello_stesso_sito_sono_occasionali(): void
+    {
+        $admin = $this->createUser(['role' => 'admin']);
+        $pageId = $this->createPage();
+        $alone = $this->createPage();
+        $now = date('Y-m-d H:i:s');
+        $row = fn($page, $ip, $hits) => ['page_id' => $page, 'host' => 'arancucine.example', 'renderer' => 'standalone',
+            'version' => '2.1.3', 'ip' => $ip, 'user_agent' => null, 'hits' => $hits, 'first_seen_at' => $now, 'last_seen_at' => $now];
+        Capsule::table('renderer_hits')->insert([
+            $row($pageId, '35.214.192.83', 1913), // server del sito
+            $row($pageId, '34.29.123.207', 3),    // raffica da IP cloud con gli header copiati
+            $row($pageId, '89.46.109.175', 6),    // oltre la soglia: un secondo server vero
+            $row($alone, '34.29.123.207', 1),     // unico IP del sito: mai occasionale
+        ]);
+
+        $rows = collect($this->json($this->request('GET', '/api/renderers', null, [], $admin))['data'])
+            ->keyBy(fn($r) => $r['page']['id'] . '|' . $r['ip']);
+        $this->assertSame([true, true], [$rows["$pageId|34.29.123.207"]['is_bot'], $rows["$pageId|34.29.123.207"]['occasional']]);
+        $this->assertFalse($rows["$pageId|35.214.192.83"]['is_bot']);
+        $this->assertFalse($rows["$pageId|89.46.109.175"]['is_bot']);
+        $this->assertFalse($rows["$alone|34.29.123.207"]['is_bot']);
+
+        $hits = collect($this->json($this->request('GET', "/api/pages/$pageId/renderers", null, [], $admin))['data']['hits']);
+        $this->assertSame(1, $hits->where('is_bot', true)->count());
+    }
 }

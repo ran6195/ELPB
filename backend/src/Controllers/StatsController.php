@@ -83,7 +83,7 @@ class StatsController
         // Renderer aggiornati: la riga vecchia con lo stesso IP non conta più tra quelli da aggiornare
         $hits = collect(TrackingService::mergeUpdatedRenderers($hits))
             ->reject(fn($hit) => Hostname::isAppHost($hit->host)
-                || TrackingService::isAutomated($hit->version, $hit->ip, $hit->user_agent));
+                || TrackingService::isAutomatedHit($hit));
 
         return $this->json($response, [
             'from' => $from->format(DATE_ATOM),
