@@ -33,7 +33,15 @@
         >
           {{ showBots ? 'Nascondi' : 'Mostra' }} richieste automatiche ({{ botCount }})
         </button>
-        <select v-model="filter" class="ml-auto px-3 py-1.5 border border-gray-300 rounded-lg text-sm">
+        <select
+          v-model="domainFilter"
+          class="ml-auto px-3 py-1.5 border border-gray-300 rounded-lg text-sm max-w-[16rem]"
+          title="Pagine associate al dominio o mostrate da quel sito (per i renderer vecchi anche dai siti dei contatti)"
+        >
+          <option value="">Tutti i domini</option>
+          <option v-for="d in domainOptions" :key="d" :value="d">{{ d }}</option>
+        </select>
+        <select v-model="filter" class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm">
           <option value="all">Tutte le pagine</option>
           <option value="no-domain">Senza dominio associato</option>
           <option value="outdated">Renderer da aggiornare</option>
@@ -192,10 +200,32 @@ const realGroups = computed(() => groups.value.filter(g => g.rows.some(r => !r.i
 const withoutDomain = computed(() => realGroups.value.filter(g => !g.domains.length).length)
 const outdated = computed(() => realGroups.value.filter(g => g.rows.some(r => r.outdated)).length)
 
+// Domini di una pagina: associati, siti che la mostrano e, per i renderer vecchi
+// che non comunicano il sito, siti da cui sono arrivati i contatti
+function groupDomains(group) {
+  const set = new Set(group.domains)
+  for (const row of group.rows) {
+    if (row.host) set.add(row.display_host)
+    for (const h of row.lead_hosts || []) set.add(h)
+  }
+  return set
+}
+
+const domainOptions = computed(() => {
+  const all = new Set()
+  for (const group of groups.value) groupDomains(group).forEach(d => all.add(d))
+  return [...all].sort((a, b) => a.localeCompare(b, 'it'))
+})
+
+// Filtro per dominio: si vede tutta la pagina (tutti i siti che la mostrano)
+const domainFilter = ref('')
+
 const filteredGroups = computed(() => {
-  if (filter.value === 'no-domain') return groups.value.filter(g => !g.domains.length)
-  if (filter.value === 'outdated') return groups.value.filter(g => g.rows.some(r => r.outdated))
-  return groups.value
+  let list = groups.value
+  if (domainFilter.value) list = list.filter(g => groupDomains(g).has(domainFilter.value))
+  if (filter.value === 'no-domain') return list.filter(g => !g.domains.length)
+  if (filter.value === 'outdated') return list.filter(g => g.rows.some(r => r.outdated))
+  return list
 })
 
 // Valori che Excel interpreterebbe come formule vengono resi testo
