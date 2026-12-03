@@ -105,6 +105,17 @@
             Statistiche
           </button>
           <button
+            @click="activeTab = 'day'"
+            :class="[
+              'px-4 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors',
+              activeTab === 'day'
+                ? 'bg-white text-blue-600 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
+            ]"
+          >
+            La giornata
+          </button>
+          <button
             @click="activeTab = 'leads'"
             :class="[
               'px-4 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors',
@@ -452,6 +463,9 @@
 
       <!-- STATISTICHE (ECharts caricato solo all'apertura della scheda) -->
       <StatsDashboard v-if="activeTab === 'stats'" />
+
+      <!-- LA GIORNATA -->
+      <DaySummary v-if="activeTab === 'day'" />
 
       <!-- TAB: LEADS -->
       <div v-if="activeTab === 'leads'" class="bg-white rounded-lg shadow">
@@ -993,6 +1007,7 @@ import DomainManager from '../components/domains/DomainManager.vue'
 import RendererOverview from '../components/domains/RendererOverview.vue'
 import PublicationHistory from '../components/publications/PublicationHistory.vue'
 import ActivityLog from '../components/audit/ActivityLog.vue'
+import DaySummary from '../components/audit/DaySummary.vue'
 const StatsDashboard = defineAsyncComponent(() => import('../components/stats/StatsDashboard.vue'))
 import { leadOrigin, leadSiteText, siteOptions, matchesSite } from '../utils/leadOrigin'
 

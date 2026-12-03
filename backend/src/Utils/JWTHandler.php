@@ -35,10 +35,15 @@ class JWTHandler
 
     public static function decode($token)
     {
+        return self::claims($token)?->data;
+    }
+
+    /** Token completo (data, iat, exp), null se non valido o scaduto */
+    public static function claims($token): ?object
+    {
         self::init();
         try {
-            $decoded = JWT::decode($token, new Key(self::$secret, self::$algorithm));
-            return $decoded->data;
+            return JWT::decode($token, new Key(self::$secret, self::$algorithm));
         } catch (\Exception $e) {
             return null;
         }

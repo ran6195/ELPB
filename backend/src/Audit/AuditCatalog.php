@@ -53,6 +53,7 @@ class AuditCatalog
         'POST /api/auth/register' => 'Creazione utente',
         'GET /api/auth/me' => 'Profilo dell\'utente',
         'POST /api/auth/logout' => 'Uscita',
+        'GET /api/auth/ping' => 'Segnale di presenza',
         'GET /api/auth/companies' => 'Elenco aziende',
         'GET /api/auth/users' => 'Elenco utenti',
 
@@ -141,6 +142,7 @@ class AuditCatalog
         'GET /api/admin/audit-logs/export' => 'Esportazione registro attività',
         'GET /api/admin/audit-logs/new' => 'Diretta registro attività',
         'GET /api/admin/publications' => 'Storico della pubblicazione',
+        'GET /api/admin/day' => 'La giornata',
     ];
 
     /** Tipi di record: codice => [nome, femminile] (per "Pagina creata" / "Dominio creato") */

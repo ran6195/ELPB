@@ -27,6 +27,7 @@ class RecordActivity implements MiddlewareInterface
         'GET /api/media/{id}/file',      // file per l'editor immagini
         'GET /api/admin/audit-logs/new', // diretta del registro stesso
         'GET /api/renderers/new',        // diretta della scheda Renderer (ogni 4 secondi)
+        'GET /api/auth/ping',            // segnale di presenza (ogni 2 minuti, per "La giornata")
         'GET /api/stats/leads',          // grafici della scheda Statistiche: basta la voce di
         'GET /api/stats/views',          // GET /api/stats/summary, una per apertura o periodo
         'GET /api/stats/conversion',

@@ -34,11 +34,14 @@ import AppNavbar from './components/AppNavbar.vue'
 import AppFooter from './components/AppFooter.vue'
 import { useAuthStore } from './stores/authStore'
 import { useVersionCheck } from './composables/useVersionCheck'
+import { usePresence } from './composables/usePresence'
 const route = useRoute()
 const authStore = useAuthStore()
 const { updateAvailable, reload } = useVersionCheck()
 const withChrome = computed(() => !!route.meta.navbar && authStore.isAuthenticated)
 const edUi = computed(() => route.matched.length > 0 && !route.meta.landing)
+// Presenza per "La giornata": solo nelle schermate dell'app, non sulle landing
+usePresence(() => authStore.isAuthenticated && edUi.value)
 </script>
 
 <style scoped>

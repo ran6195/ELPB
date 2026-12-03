@@ -18,6 +18,12 @@ function cleanFilters(filters) {
 
 export const useAuditStore = defineStore('audit', {
   actions: {
+    /** La giornata: sessioni, persone, operazioni e lead da mezzanotte (solo admin) */
+    async fetchDay() {
+      const response = await apiClient.get('/admin/day')
+      return response.data
+    },
+
     async fetchLogs(filters, page = 1) {
       const response = await apiClient.get('/admin/audit-logs', { params: { ...cleanFilters(filters), pagina: page } })
       return response.data

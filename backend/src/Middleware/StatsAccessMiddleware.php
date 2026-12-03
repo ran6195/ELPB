@@ -4,6 +4,7 @@ namespace App\Middleware;
 
 use App\Audit\Auditor;
 use App\Models\User;
+use App\Services\SessionTracker;
 use App\Utils\JWTHandler;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -44,6 +45,10 @@ class StatsAccessMiddleware
         $user = $given !== '' ? self::user($given) : null;
         if ($user) {
             Auditor::get()->setUser($user);
+            // Anche i grafici della scheda Statistiche contano come attività della sessione
+            $server = $request->getServerParams();
+            SessionTracker::touch($user, $given, JWTHandler::claims($given)->exp ?? null,
+                $server['REMOTE_ADDR'] ?? null, $request->getHeaderLine('User-Agent'));
             if (!in_array($user->role, self::allowedRoles(), true)) {
                 return self::error(403, 'Statistiche non disponibili per questo utente');
             }

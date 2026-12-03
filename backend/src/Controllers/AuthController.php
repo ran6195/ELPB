@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Audit\AccessEvents;
 use App\Models\User;
 use App\Models\Company;
+use App\Services\SessionTracker;
 use App\Utils\JWTHandler;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -44,8 +45,8 @@ class AuthController
         }
 
         // Genera JWT token: la durata dipende da "Ricordami" (senza il campo, 7 giorni come prima)
-        $ttl = !array_key_exists('remember', $data) ? JWTHandler::DEFAULT_TTL
-            : (filter_var($data['remember'], FILTER_VALIDATE_BOOLEAN) ? self::REMEMBER_TTL : self::SESSION_TTL);
+        $remember = array_key_exists('remember', $data) ? filter_var($data['remember'], FILTER_VALIDATE_BOOLEAN) : null;
+        $ttl = $remember === null ? JWTHandler::DEFAULT_TTL : ($remember ? self::REMEMBER_TTL : self::SESSION_TTL);
         $token = JWTHandler::encode([
             'id' => $user->id,
             'email' => $user->email,
@@ -53,6 +54,8 @@ class AuthController
             'company_id' => $user->company_id
         ], $ttl);
         AccessEvents::login($user);
+        $server = $request->getServerParams();
+        SessionTracker::start($user, $token, $ttl, $remember, $server['REMOTE_ADDR'] ?? null, $request->getHeaderLine('User-Agent'));
 
         // Carica la relazione company se esiste
         if ($user->company_id) {
@@ -83,6 +86,17 @@ class AuthController
     public function logout(Request $request, Response $response)
     {
         AccessEvents::logout($request->getAttribute('user'));
+        SessionTracker::end((string) $request->getAttribute('token'));
+        return $response->withStatus(204);
+    }
+
+    /**
+     * GET /api/auth/ping
+     * Segnale di presenza: il frontend lo chiama ogni 2 minuti con la finestra visibile.
+     * L'ultima attività della sessione la aggiorna AuthMiddleware; non va nel registro.
+     */
+    public function ping(Request $request, Response $response)
+    {
         return $response->withStatus(204);
     }
 

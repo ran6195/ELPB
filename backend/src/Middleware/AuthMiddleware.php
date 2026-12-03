@@ -4,6 +4,7 @@ namespace App\Middleware;
 
 use App\Audit\Auditor;
 use App\Models\User;
+use App\Services\SessionTracker;
 use App\Utils\JWTHandler;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -42,7 +43,8 @@ class AuthMiddleware
         // Estrai il token (formato: "Bearer <token>")
         $token = str_replace('Bearer ', '', $authHeader);
 
-        $decoded = JWTHandler::decode($token);
+        $claims = JWTHandler::claims($token);
+        $decoded = $claims->data ?? null;
 
         if (!$decoded) {
             $response = new SlimResponse();
@@ -70,8 +72,13 @@ class AuthMiddleware
         }
 
         // Aggiungi l'utente alla richiesta (e al registro attività)
-        $request = $request->withAttribute('user', $user);
+        $request = $request->withAttribute('user', $user)->withAttribute('token', $token);
         Auditor::get()->setUser($user);
+
+        // Sessione del token per "La giornata": ultima attività al massimo una volta al minuto
+        $server = $request->getServerParams();
+        SessionTracker::touch($user, $token, isset($claims->exp) ? (int) $claims->exp : null,
+            $server['REMOTE_ADDR'] ?? null, $request->getHeaderLine('User-Agent'));
 
         return $handler->handle($request);
     }

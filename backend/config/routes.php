@@ -24,6 +24,7 @@ $app->post('/api/auth/register', '\App\Controllers\AuthController:register')->ad
 // Auth routes protette
 $app->get('/api/auth/me', '\App\Controllers\AuthController:me')->add(AuthMiddleware::class);
 $app->post('/api/auth/logout', '\App\Controllers\AuthController:logout')->add(AuthMiddleware::class);
+$app->get('/api/auth/ping', '\App\Controllers\AuthController:ping')->add(AuthMiddleware::class); // presenza, ogni 2 minuti
 $app->get('/api/auth/companies', '\App\Controllers\AuthController:getCompanies')->add(AuthMiddleware::class);
 $app->get('/api/auth/users', '\App\Controllers\AuthController:getUsers')->add(AuthMiddleware::class);
 
@@ -40,6 +41,9 @@ $app->get('/api/admin/audit-logs', '\App\Controllers\AuditLogController:index')-
 
 // Storico della pubblicazione pagina per pagina (solo admin)
 $app->get('/api/admin/publications', '\App\Controllers\PublicationController:index')->add(AuthMiddleware::class);
+
+// La giornata: accessi, sessioni, operazioni e lead da mezzanotte (solo admin)
+$app->get('/api/admin/day', '\App\Controllers\DayController:index')->add(AuthMiddleware::class);
 
 // Company routes (solo company manager)
 $app->post('/api/company/users', '\App\Controllers\AuthController:createUserInCompany')->add(AuthMiddleware::class);
