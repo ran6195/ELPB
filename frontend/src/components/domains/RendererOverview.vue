@@ -23,6 +23,7 @@
         <span class="px-3 py-1.5 rounded-lg bg-gray-50 text-gray-700">{{ groups.length }} {{ groups.length === 1 ? 'pagina' : 'pagine' }}</span>
         <span v-if="withoutDomain" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800">{{ withoutDomain }} senza dominio associato</span>
         <span v-if="outdated" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800">{{ outdated }} con renderer da aggiornare</span>
+        <span v-if="inactive" class="px-3 py-1.5 rounded-lg bg-gray-50 text-gray-500" :title="`Nessuna richiesta da un sito da più di ${INACTIVE_DAYS} giorni`">{{ inactive }} {{ inactive === 1 ? 'inattiva' : 'inattive' }}</span>
         <button
           v-if="botCount"
           type="button"
@@ -45,6 +46,8 @@
           <option value="all">Tutte le pagine</option>
           <option value="no-domain">Senza dominio associato</option>
           <option value="outdated">Renderer da aggiornare</option>
+          <option value="active">Attive</option>
+          <option value="inactive">Inattive (oltre {{ INACTIVE_DAYS }} giorni)</option>
         </select>
         <button
           type="button"
@@ -76,7 +79,12 @@
               <th class="px-3 py-2 text-left text-[12.5px] font-semibold text-gray-500 whitespace-nowrap">Richieste</th>
             </tr>
           </thead>
-          <tbody v-for="group in filteredGroups" :key="group.page.id" class="bg-white divide-y divide-gray-100 border-t border-gray-200">
+          <tbody
+            v-for="group in filteredGroups"
+            :key="group.page.id"
+            class="bg-white divide-y divide-gray-100 border-t border-gray-200"
+            :class="{ 'opacity-60 hover:opacity-100 transition-opacity': isInactive(group) }"
+          >
             <tr
               v-for="(row, i) in group.rows"
               :key="rowKey(row)"
@@ -90,6 +98,11 @@
                     <span class="font-mono truncate" :title="group.page.slug">#{{ group.page.id }} · {{ group.page.slug }}</span>
                     <span class="text-gray-500">· {{ group.hits }} {{ group.hits === 1 ? 'richiesta' : 'richieste' }}</span>
                   </span>
+                  <span
+                    v-if="isInactive(group)"
+                    class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-500"
+                    :title="`Ultima richiesta da un sito: ${group.lastSeen}`"
+                  >inattiva da {{ inactiveDays(group) }} giorni</span>
                 </td>
                 <td :rowspan="group.rows.length" class="px-3 py-2 text-sm align-top max-w-[11rem]">
                   <span class="block truncate text-gray-700" :title="group.page.owner">{{ group.page.owner || '—' }}</span>
@@ -191,6 +204,11 @@ const groups = computed(() => {
   const list = [...byPage.values()]
   for (const group of list) {
     group.rows.sort((a, b) => b.hits - a.hits || a.host.localeCompare(b.host))
+    // Ultima richiesta di un renderer vero (le richieste automatiche non contano)
+    const real = group.rows.filter(r => !r.is_bot)
+    group.lastSeen = (real.length ? real : group.rows)
+      .map(r => r.last_seen_at || '')
+      .reduce((max, value) => (value > max ? value : max), '') || null
   }
   return list.sort((a, b) => b.hits - a.hits || a.page.title.localeCompare(b.page.title, 'it'))
 })
@@ -199,6 +217,21 @@ const groups = computed(() => {
 const realGroups = computed(() => groups.value.filter(g => g.rows.some(r => !r.is_bot)))
 const withoutDomain = computed(() => realGroups.value.filter(g => !g.domains.length).length)
 const outdated = computed(() => realGroups.value.filter(g => g.rows.some(r => r.outdated)).length)
+const inactive = computed(() => realGroups.value.filter(isInactive).length)
+
+// Pagina inattiva: nessun sito la richiede da più di INACTIVE_DAYS giorni
+const INACTIVE_DAYS = 30
+const DAY_MS = 24 * 60 * 60 * 1000
+function lastSeenMs(group) {
+  return group.lastSeen ? new Date(group.lastSeen.replace(' ', 'T')).getTime() : NaN
+}
+function isInactive(group) {
+  const ms = lastSeenMs(group)
+  return !Number.isNaN(ms) && now.value - ms > INACTIVE_DAYS * DAY_MS
+}
+function inactiveDays(group) {
+  return Math.floor((now.value - lastSeenMs(group)) / DAY_MS)
+}
 
 // Domini di una pagina: associati, siti che la mostrano e, per i renderer vecchi
 // che non comunicano il sito, siti da cui sono arrivati i contatti
@@ -225,6 +258,8 @@ const filteredGroups = computed(() => {
   if (domainFilter.value) list = list.filter(g => groupDomains(g).has(domainFilter.value))
   if (filter.value === 'no-domain') return list.filter(g => !g.domains.length)
   if (filter.value === 'outdated') return list.filter(g => g.rows.some(r => r.outdated))
+  if (filter.value === 'active') return list.filter(g => !isInactive(g))
+  if (filter.value === 'inactive') return list.filter(isInactive)
   return list
 })
 
@@ -241,7 +276,7 @@ function exportCsv() {
   const headers = [
     'ID pagina', 'Pagina', 'Slug', 'Proprietario', 'Azienda', 'Domini associati',
     'Sito che la mostra', 'Sito associato', 'Contatti da', 'Renderer', 'Da aggiornare',
-    'Server', 'Richieste', 'Ultimo accesso'
+    'Server', 'Richieste', 'Ultimo accesso', `Pagina inattiva (oltre ${INACTIVE_DAYS} giorni)`
   ]
   const lines = []
   for (const group of filteredGroups.value) {
@@ -260,7 +295,8 @@ function exportCsv() {
         row.outdated ? 'sì' : 'no',
         row.ip || '',
         row.hits,
-        row.last_seen_at || ''
+        row.last_seen_at || '',
+        isInactive(group) ? 'sì' : 'no'
       ])
     }
   }
